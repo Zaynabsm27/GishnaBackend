@@ -1,0 +1,23 @@
+# Visual Studio / ASP.NET
+bin/
+obj/
+*.user
+*.suo
+*.log
+*.vs/
+.vscode/
+
+# Secret configuration
+Api/appsettings.json
+Api/appsettings.Development.json
+.env
+
+# Test and database files
+TestResults/
+*.db
+*.pdb
+*.cache
+
+# OS files
+*.DS_Store
+

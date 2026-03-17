@@ -1,0 +1,11 @@
+{
+  "ExpandedNodes": [
+    "",
+    "\\Api",
+    "\\InclusiveFinanceApp.Common",
+    "\\InclusiveFinanceApp.Common\\Models",
+    "\\InclusiveFinanceApp.Database"
+  ],
+  "SelectedNode": "\\Api\\appsettings.json",
+  "PreviewInSolutionExplorer": false
+}
