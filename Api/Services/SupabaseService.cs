@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Web;
 using InclusiveFinanceApp.Common.Models;
 
@@ -214,7 +215,20 @@ namespace InclusiveFinanceApp.Api.Services
             request.Id = Guid.NewGuid();
             request.CreatedAt = DateTime.UtcNow;
             request.UpdatedAt = DateTime.UtcNow;
-            var json = JsonSerializer.Serialize(request);
+            var json = JsonSerializer.Serialize(new
+            {
+                id = request.Id,
+                user_id = request.UserId,
+                monthly_income = request.MonthlyIncome,
+                monthly_expenses = request.MonthlyExpenses,
+                employment_status = request.EmploymentStatus,
+                dependents = request.Dependents,
+                risk_tolerance = request.RiskTolerance,
+                savings_goal = request.SavingsGoal,
+                savings_target_date = request.SavingsTargetDate,
+                created_at = request.CreatedAt,
+                updated_at = request.UpdatedAt
+            });
             var content = new StringContent(json, Encoding.UTF8, "application/json");
             var response = await _httpClient.PostAsync($"{_supabaseUrl}/rest/v1/financial_profiles", content);
             response.EnsureSuccessStatusCode();
@@ -225,8 +239,19 @@ namespace InclusiveFinanceApp.Api.Services
         public async Task<FinancialProfileDto> UpdateFinancialProfileAsync(Guid userId, FinancialProfileRequest request)
         {
             AddHeaders();
+            _httpClient.DefaultRequestHeaders.Add("Prefer", "return=representation");
             request.UpdatedAt = DateTime.UtcNow;
-            var json = JsonSerializer.Serialize(request);
+            var json = JsonSerializer.Serialize(new
+            {
+                monthly_income = request.MonthlyIncome,
+                monthly_expenses = request.MonthlyExpenses,
+                employment_status = request.EmploymentStatus,
+                dependents = request.Dependents,
+                risk_tolerance = request.RiskTolerance,
+                savings_goal = request.SavingsGoal,
+                savings_target_date = request.SavingsTargetDate,
+                updated_at = request.UpdatedAt
+            });
             var content = new StringContent(json, Encoding.UTF8, "application/json");
             var response = await _httpClient.PatchAsync($"{_supabaseUrl}/rest/v1/financial_profiles?user_id=eq.{userId}", content);
             response.EnsureSuccessStatusCode();
@@ -259,38 +284,66 @@ namespace InclusiveFinanceApp.Api.Services
 
     public class UserDto
     {
+        [JsonPropertyName("id")]
         public Guid Id { get; set; }
+        [JsonPropertyName("full_name")]
         public string? FullName { get; set; }
+        [JsonPropertyName("email")]
         public string? Email { get; set; }
+        [JsonPropertyName("password_hash")]
         public string? PasswordHash { get; set; }
+        [JsonPropertyName("created_at")]
         public DateTime CreatedAt { get; set; }
+        [JsonPropertyName("last_login")]
         public DateTime LastLogin { get; set; }
     }
 
     public class FinancialProfileDto { 
+        [JsonPropertyName("id")]
         public Guid Id { get; set; } 
+        [JsonPropertyName("user_id")]
         public Guid UserId { get; set; } 
+        [JsonPropertyName("monthly_income")]
         public decimal MonthlyIncome { get; set; } 
+        [JsonPropertyName("monthly_expenses")]
         public decimal MonthlyExpenses { get; set; } 
+        [JsonPropertyName("employment_status")]
         public string EmploymentStatus { get; set; } = ""; 
+        [JsonPropertyName("dependents")]
         public int Dependents { get; set; } 
+        [JsonPropertyName("risk_tolerance")]
         public string RiskTolerance { get; set; } = "moderate"; 
+        [JsonPropertyName("savings_goal")]
         public decimal SavingsGoal { get; set; } 
+        [JsonPropertyName("savings_target_date")]
         public DateTime? SavingsTargetDate { get; set; } 
+        [JsonPropertyName("created_at")]
         public DateTime CreatedAt { get; set; } 
+        [JsonPropertyName("updated_at")]
         public DateTime UpdatedAt { get; set; } 
     }
     public class FinancialProfileRequest { 
+        [JsonPropertyName("user_id")]
         public Guid UserId { get; set; } 
+        [JsonPropertyName("id")]
         public Guid Id { get; set; } 
+        [JsonPropertyName("monthly_income")]
         public decimal MonthlyIncome { get; set; } 
+        [JsonPropertyName("monthly_expenses")]
         public decimal MonthlyExpenses { get; set; } 
+        [JsonPropertyName("employment_status")]
         public string EmploymentStatus { get; set; } = ""; 
+        [JsonPropertyName("dependents")]
         public int Dependents { get; set; } 
+        [JsonPropertyName("risk_tolerance")]
         public string RiskTolerance { get; set; } = "moderate"; 
+        [JsonPropertyName("savings_goal")]
         public decimal SavingsGoal { get; set; } 
+        [JsonPropertyName("savings_target_date")]
         public DateTime? SavingsTargetDate { get; set; } 
+        [JsonPropertyName("created_at")]
         public DateTime CreatedAt { get; set; } 
+        [JsonPropertyName("updated_at")]
         public DateTime UpdatedAt { get; set; } 
     }
 

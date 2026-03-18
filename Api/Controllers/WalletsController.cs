@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using InclusiveFinanceApp.Common.Models;
 using InclusiveFinanceApp.Database;
 using Microsoft.AspNetCore.Mvc;
@@ -19,12 +20,14 @@ namespace InclusiveFinanceApp.Api.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Wallet>>> GetWallets()
+        public async Task<ActionResult<IEnumerable<WalletResponse>>> GetWallets()
         {
             try
             {
                 var wallets = await _context.Wallets
-                    .Include(w => w.User)
+                    .AsNoTracking()
+                    .OrderBy(w => w.CreatedAt)
+                    .Select(w => MapWallet(w))
                     .ToListAsync();
 
                 return Ok(wallets);
@@ -37,18 +40,18 @@ namespace InclusiveFinanceApp.Api.Controllers
         }
 
         [HttpGet("{id}")]
-        public async Task<ActionResult<Wallet>> GetWallet(Guid id)
+        public async Task<ActionResult<WalletResponse>> GetWallet(Guid id)
         {
             try
             {
                 var wallet = await _context.Wallets
-                    .Include(w => w.User)
+                    .AsNoTracking()
                     .FirstOrDefaultAsync(w => w.Id == id);
 
                 if (wallet == null)
                     return NotFound(new { message = "Wallet not found" });
 
-                return Ok(wallet);
+                return Ok(MapWallet(wallet));
             }
             catch (Exception ex)
             {
@@ -58,34 +61,39 @@ namespace InclusiveFinanceApp.Api.Controllers
         }
 
         [HttpGet("user/{userId}")]
-        public async Task<ActionResult<IEnumerable<Wallet>>> GetWalletsByUserId(Guid userId)
+        public async Task<ActionResult<WalletResponse>> GetWalletByUserId(Guid userId)
         {
             try
             {
-                var wallets = await _context.Wallets
+                var wallet = await _context.Wallets
+                    .AsNoTracking()
                     .Where(w => w.UserId == userId)
-                    .ToListAsync();
+                    .OrderBy(w => w.CreatedAt)
+                    .FirstOrDefaultAsync();
 
-                return Ok(wallets);
+                if (wallet == null)
+                    return NotFound(new { message = "Wallet not found for user" });
+
+                return Ok(MapWallet(wallet));
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error retrieving wallets for user {UserId}", userId);
-                return StatusCode(500, new { message = "Error retrieving wallets", error = ex.Message });
+                _logger.LogError(ex, "Error retrieving wallet for user {UserId}", userId);
+                return StatusCode(500, new { message = "Error retrieving wallet", error = ex.Message });
             }
         }
 
         [HttpPost]
-        public async Task<ActionResult<Wallet>> CreateWallet([FromBody] Wallet wallet)
+        public async Task<ActionResult<WalletResponse>> CreateWallet([FromBody] Wallet wallet)
         {
             try
             {
-                wallet.CreatedAt = DateTime.UtcNow;   
+                wallet.CreatedAt = DateTime.UtcNow;
 
                 _context.Wallets.Add(wallet);
                 await _context.SaveChangesAsync();
 
-                return CreatedAtAction(nameof(GetWallet), new { id = wallet.Id }, wallet);
+                return CreatedAtAction(nameof(GetWallet), new { id = wallet.Id }, MapWallet(wallet));
             }
             catch (Exception ex)
             {
@@ -95,7 +103,7 @@ namespace InclusiveFinanceApp.Api.Controllers
         }
 
         [HttpPut("{id}")]
-        public async Task<ActionResult<Wallet>> UpdateWallet(Guid id, [FromBody] Wallet wallet)
+        public async Task<ActionResult<WalletResponse>> UpdateWallet(Guid id, [FromBody] Wallet wallet)
         {
             try
             {
@@ -106,16 +114,38 @@ namespace InclusiveFinanceApp.Api.Controllers
 
                 existingWallet.Balance = wallet.Balance;
                 existingWallet.Currency = wallet.Currency;
-                existingWallet.MonthlyBudget = wallet.MonthlyBudget;   
+                existingWallet.MonthlyBudget = wallet.MonthlyBudget;
 
                 await _context.SaveChangesAsync();
 
-                return Ok(existingWallet);
+                return Ok(MapWallet(existingWallet));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error updating wallet {WalletId}", id);
                 return StatusCode(500, new { message = "Error updating wallet", error = ex.Message });
+            }
+        }
+
+        [HttpPut("{id}/budget")]
+        public async Task<ActionResult<WalletResponse>> UpdateWalletBudget(Guid id, [FromBody] UpdateWalletBudgetRequest request)
+        {
+            try
+            {
+                var existingWallet = await _context.Wallets.FindAsync(id);
+
+                if (existingWallet == null)
+                    return NotFound(new { message = "Wallet not found" });
+
+                existingWallet.MonthlyBudget = request.MonthlyBudget;
+                await _context.SaveChangesAsync();
+
+                return Ok(MapWallet(existingWallet));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error updating wallet budget {WalletId}", id);
+                return StatusCode(500, new { message = "Error updating wallet budget", error = ex.Message });
             }
         }
 
@@ -140,5 +170,31 @@ namespace InclusiveFinanceApp.Api.Controllers
                 return StatusCode(500, new { message = "Error deleting wallet", error = ex.Message });
             }
         }
+
+        private static WalletResponse MapWallet(Wallet wallet) => new()
+        {
+            Id = wallet.Id,
+            UserId = wallet.UserId,
+            Balance = wallet.Balance,
+            Currency = wallet.Currency,
+            MonthlyBudget = wallet.MonthlyBudget,
+            CreatedAt = wallet.CreatedAt
+        };
+    }
+
+    public class UpdateWalletBudgetRequest
+    {
+        [JsonPropertyName("monthly_budget")]
+        public decimal MonthlyBudget { get; set; }
+    }
+
+    public class WalletResponse
+    {
+        public Guid Id { get; set; }
+        public Guid UserId { get; set; }
+        public decimal Balance { get; set; }
+        public string Currency { get; set; } = "MUR";
+        public decimal MonthlyBudget { get; set; }
+        public DateTime CreatedAt { get; set; }
     }
 }

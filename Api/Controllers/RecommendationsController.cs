@@ -69,6 +69,83 @@ namespace InclusiveFinanceApp.Api.Controllers
             }
         }
 
+        [HttpGet("wallet/{walletId}")]
+        public async Task<ActionResult<IEnumerable<RecommendationInsight>>> GetRecommendationsByWallet(Guid walletId)
+        {
+            try
+            {
+                var wallet = await _context.Wallets.AsNoTracking().FirstOrDefaultAsync(w => w.Id == walletId);
+                if (wallet == null)
+                    return NotFound(new { message = "Wallet not found" });
+
+                var transactions = await _context.Transactions
+                    .AsNoTracking()
+                    .Where(t => t.WalletId == walletId)
+                    .OrderByDescending(t => t.CreatedAt)
+                    .Take(50)
+                    .ToListAsync();
+
+                var totalIncome = transactions.Where(t => t.Type == "income").Sum(t => t.Amount);
+                var totalExpenses = transactions.Where(t => t.Type == "expense").Sum(t => t.Amount);
+
+                var insights = new List<RecommendationInsight>();
+
+                if (!transactions.Any())
+                {
+                    insights.Add(new RecommendationInsight
+                    {
+                        Title = "Start tracking transactions",
+                        Description = "Add a few income and expense entries to unlock more personalized recommendations."
+                    });
+                }
+                else
+                {
+                    if (wallet.MonthlyBudget > 0 && totalExpenses > wallet.MonthlyBudget)
+                    {
+                        insights.Add(new RecommendationInsight
+                        {
+                            Title = "Budget exceeded",
+                            Description = $"Your recorded expenses are above the current budget of {wallet.MonthlyBudget:N2}."
+                        });
+                    }
+
+                    if (totalIncome > 0 && totalExpenses > totalIncome)
+                    {
+                        insights.Add(new RecommendationInsight
+                        {
+                            Title = "Spending is higher than income",
+                            Description = "Recent expenses are higher than income. Consider reducing non-essential spending."
+                        });
+                    }
+
+                    if (totalIncome > totalExpenses)
+                    {
+                        insights.Add(new RecommendationInsight
+                        {
+                            Title = "Healthy cash flow",
+                            Description = "Your recent income is covering your expenses. Keep building on that trend."
+                        });
+                    }
+                }
+
+                if (!insights.Any())
+                {
+                    insights.Add(new RecommendationInsight
+                    {
+                        Title = "Financial activity looks stable",
+                        Description = "No urgent recommendation was detected from your recent transaction history."
+                    });
+                }
+
+                return Ok(insights);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving wallet recommendations for wallet {WalletId}", walletId);
+                return StatusCode(500, new { message = "Error retrieving recommendations", error = ex.Message });
+            }
+        }
+
         [HttpPost]
         public async Task<ActionResult<Recommendation>> CreateRecommendation([FromBody] Recommendation recommendation)
         {
@@ -120,6 +197,7 @@ namespace InclusiveFinanceApp.Api.Controllers
 
                 _context.Recommendations.Remove(recommendation);
                 await _context.SaveChangesAsync();
+
                 return NoContent();
             }
             catch (Exception ex)
@@ -128,5 +206,11 @@ namespace InclusiveFinanceApp.Api.Controllers
                 return StatusCode(500, new { message = "Error deleting recommendation", error = ex.Message });
             }
         }
+    }
+
+    public class RecommendationInsight
+    {
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
     }
 }
